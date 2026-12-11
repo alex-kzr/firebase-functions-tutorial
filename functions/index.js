@@ -1,11 +1,11 @@
-/* eslint-disable promise/no-nesting */
-const functions = require('firebase-functions');
+const functions = require('firebase-functions/v1');
 const admin = require('firebase-admin');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 admin.initializeApp();
 
 // auth trigger (new user signup)
 exports.newUserSignup = functions.auth.user().onCreate(user => {
-    return admin.firestore().collection('users').doc(user.uid).set({
+    return getFirestore().collection('users').doc(user.uid).set({
         email: user.email,
         upvotedOn: []
     });
@@ -13,7 +13,7 @@ exports.newUserSignup = functions.auth.user().onCreate(user => {
 
 // auth trigger (user deleted)
 exports.userDeleted = functions.auth.user().onDelete(user => {
-    return admin.firestore().collection('users').doc(user.uid).delete();
+    return getFirestore().collection('users').doc(user.uid).delete();
 });
 
 // http callable function (adding a request)
@@ -30,7 +30,7 @@ exports.addRequest = functions.https.onCall((data, context) => {
             'request must be no more than 30 characters long'
         );
     }
-    return admin.firestore().collection('requests').add({
+    return getFirestore().collection('requests').add({
         text: data.text,
         upvotes: 0
     }).then(() => {
@@ -55,8 +55,8 @@ exports.upvote = functions.https.onCall(async (data,context) => {
     }
 
     // get refs for user doc & request doc
-    const user = admin.firestore().collection('users').doc(context.auth.uid);
-    const request = admin.firestore().collection('requests').doc(data.id);
+    const user = getFirestore().collection('users').doc(context.auth.uid);
+    const request = getFirestore().collection('requests').doc(data.id);
     
     const doc = await user.get();
     // check user hasn't already upvoted the request
@@ -74,7 +74,7 @@ exports.upvote = functions.https.onCall(async (data,context) => {
     
     // update votes on the request
     return request.update({
-        upvotes: admin.firestore.FieldValue.increment(1)
+        upvotes: FieldValue.increment(1)
     });        
 });
 
@@ -86,7 +86,7 @@ exports.logActivities = functions.firestore.document('/{collection}/{id}')
         const collection = context.params.collection;
         const id = context.params.id;
 
-        const activities = admin.firestore().collection('activities');
+        const activities = getFirestore().collection('activities');
 
         if(collection === 'requests'){
             return activities.add({ 
